@@ -41,9 +41,9 @@ module Import
         def validate
           register_checks(:reachable, :responds_as_jira, :version_supported, :auth_method_supported)
           check_reachable
-          # Jira 10 rejects wrong credentials here, but Jira 8 answers anyway.
+          # Jira 10 refuses wrong or unauthorized credentials here, but Jira 8 answers anyway.
           # The authorization group checks the credentials on both.
-          return if credentials_rejected?
+          return if credentials_refused?
 
           check_responds_as_jira
           check_version_supported
@@ -60,8 +60,8 @@ module Import
           pass_check(:reachable)
         end
 
-        def credentials_rejected?
-          @server_error&.reason == :credentials_rejected
+        def credentials_refused?
+          @server_error&.refused?
         end
 
         def check_responds_as_jira

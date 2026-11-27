@@ -86,6 +86,32 @@ RSpec.describe Import::Jiras::Validators::ConnectionValidator, :webmock do
     end
   end
 
+  context "when Jira refuses a user without application access" do
+    before do
+      stub_request(:get, "#{url}/rest/api/2/serverInfo").to_return(status: 403, headers: { "X-AUSERNAME" => "jira_user" })
+      stub_request(:get, "#{url}/rest/api/2/mypermissions").to_return(status: 403, headers: { "X-AUSERNAME" => "jira_user" })
+    end
+
+    it "reports the missing administrator permission in the authorization group" do
+      expect(report.group(:server)[:responds_as_jira]).to be_skipped
+      expect(report.group(:authorization)[:administrator].code).to eq(:not_administrator)
+    end
+  end
+
+  context "when Jira asks the user to solve a CAPTCHA" do
+    let(:captcha_challenge) { { status: 403, headers: { "X-Authentication-Denied-Reason" => "CAPTCHA_CHALLENGE" } } }
+
+    before do
+      stub_request(:get, "#{url}/rest/api/2/serverInfo").to_return(captcha_challenge)
+      stub_request(:get, "#{url}/rest/api/2/mypermissions").to_return(captcha_challenge)
+    end
+
+    it "reports the CAPTCHA in the authorization group" do
+      expect(report.group(:server)[:responds_as_jira]).to be_skipped
+      expect(report.group(:authorization)[:credentials_accepted].code).to eq(:captcha_challenge)
+    end
+  end
+
   context "when Jira answers the server info anonymously, like Jira 8, and rejects the credentials" do
     before { stub_request(:get, "#{url}/rest/api/2/mypermissions").to_return(status: 401) }
 

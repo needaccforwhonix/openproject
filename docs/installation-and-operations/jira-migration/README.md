@@ -153,6 +153,7 @@ A failed check shows one of these error codes:
 | `ERR_API_ERROR`                     | Jira answered with an unexpected HTTP status. Check the URL and that Jira is running.          |
 | `ERR_BASIC_AUTH_REQUIRED`           | Jira 8 does not work with a personal access token. Use basic auth instead.                     |
 | `ERR_CREDENTIALS_REJECTED`          | Check that the credentials are correct and have not expired.                                   |
+| `ERR_CAPTCHA_CHALLENGE`             | Log in to Jira in a browser as this user to solve the CAPTCHA, then run the check again.       |
 | `ERR_NOT_ADMINISTRATOR`             | Use the credentials of a Jira administrator.                                                   |
 | `ERR_UNEXPECTED_ERROR`              | Jira answered in a way OpenProject did not expect. Check that the URL points to Jira.          |
 

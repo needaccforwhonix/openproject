@@ -210,27 +210,66 @@ RSpec.describe Import::JiraClient do
   describe "#administrator?", :webmock do
     include_context "with ssrf stubs"
 
-    before do
-      stub_request(:get, "#{url}/rest/api/2/mypermissions")
-        .to_return(status: 200, body: mypermissions.to_json, headers: { "Content-Type" => "application/json" })
+    let(:mypermissions_url) { "#{url}/rest/api/2/mypermissions" }
+
+    context "when Jira reports the permissions" do
+      before do
+        stub_request(:get, mypermissions_url)
+          .to_return(status: 200, body: mypermissions.to_json, headers: { "Content-Type" => "application/json" })
+      end
+
+      context "when the credentials hold the ADMINISTER permission" do
+        let(:mypermissions) { { "permissions" => { "ADMINISTER" => { "havePermission" => true } } } }
+
+        it { expect(client).to be_administrator }
+      end
+
+      context "when the credentials lack the ADMINISTER permission" do
+        let(:mypermissions) { { "permissions" => { "ADMINISTER" => { "havePermission" => false } } } }
+
+        it { expect(client).not_to be_administrator }
+      end
+
+      context "when Jira does not report the ADMINISTER permission" do
+        let(:mypermissions) { { "permissions" => {} } }
+
+        it { expect(client).not_to be_administrator }
+      end
     end
 
-    context "when the credentials hold the ADMINISTER permission" do
-      let(:mypermissions) { { "permissions" => { "ADMINISTER" => { "havePermission" => true } } } }
-
-      it { expect(client).to be_administrator }
-    end
-
-    context "when the credentials lack the ADMINISTER permission" do
-      let(:mypermissions) { { "permissions" => { "ADMINISTER" => { "havePermission" => false } } } }
+    context "when Jira refuses the personal access token of a user without application access" do
+      before do
+        stub_request(:get, mypermissions_url).to_return(status: 403, headers: { "X-AUSERNAME" => "jira_user" })
+      end
 
       it { expect(client).not_to be_administrator }
     end
 
-    context "when Jira does not report the ADMINISTER permission" do
-      let(:mypermissions) { { "permissions" => {} } }
+    context "when Jira refuses the basic auth login of a user without application access" do
+      before do
+        stub_request(:get, mypermissions_url)
+          .to_return(status: 401, headers: { "X-Seraph-LoginReason" => "AUTHORISATION_FAILED" })
+      end
 
       it { expect(client).not_to be_administrator }
+    end
+
+    context "when Jira asks the user to solve a CAPTCHA" do
+      before do
+        stub_request(:get, mypermissions_url)
+          .to_return(status: 403,
+                     headers: { "X-Authentication-Denied-Reason" => "CAPTCHA_CHALLENGE; login-url=#{url}/login.jsp" })
+      end
+
+      it { expect { client.administrator? }.to raise_error(Import::JiraClient::CaptchaChallengeError) }
+    end
+
+    context "when Jira refuses an anonymous request" do
+      before do
+        stub_request(:get, mypermissions_url).to_return(status: 403, headers: { "X-AUSERNAME" => "anonymous" })
+      end
+
+      it { expect { client.administrator? }.to raise_error(Import::JiraClient::ApiError) }
     end
   end
 

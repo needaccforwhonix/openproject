@@ -32,6 +32,8 @@ module Import
     class Error < StandardError
       def retryable? = false
 
+      def refused? = false
+
       def reason = :unexpected_error
 
       def context = nil
@@ -101,6 +103,8 @@ module Import
         status == 401 || status == 429 || status >= 500
       end
 
+      def refused? = [401, 403].include?(status)
+
       def reason
         case status
         when 401, 403 then :credentials_rejected
@@ -110,6 +114,12 @@ module Import
       end
 
       def context = { status: status.to_s }
+    end
+
+    class AccessDeniedError < ApiError; end
+
+    class CaptchaChallengeError < ApiError
+      def reason = :captcha_challenge
     end
 
     # Raised when this Jira version does not provide the requested REST path at all, so we
@@ -173,6 +183,8 @@ module Import
 
     def administrator?
       mypermissions.dig("permissions", "ADMINISTER", "havePermission") == true
+    rescue AccessDeniedError
+      false
     end
 
     def index_condition_summary
@@ -542,12 +554,34 @@ module Import
       if response.is_a?(Net::HTTPSuccess)
         parse_json(response)
       else
-        raise ApiError.new(
+        raise api_error_class(response).new(
           I18n.t("admin.jira.client.#{status}_error", status:, default: :"admin.jira.client.api_error"),
           status:,
           response_body: response.body,
           response_headers: response.to_hash
         )
+      end
+    end
+
+    def api_error_class(response)
+      if captcha_challenge?(response)
+        CaptchaChallengeError
+      elsif access_denied?(response)
+        AccessDeniedError
+      else
+        ApiError
+      end
+    end
+
+    def captcha_challenge?(response)
+      response["X-Authentication-Denied-Reason"].to_s.start_with?("CAPTCHA_CHALLENGE")
+    end
+
+    # Jira authenticated the user but refuses the request, e.g. Jira 10 for a user without application access.
+    def access_denied?(response)
+      case response
+      when Net::HTTPUnauthorized then response["X-Seraph-LoginReason"] == "AUTHORISATION_FAILED"
+      when Net::HTTPForbidden then response["X-AUSERNAME"].present? && response["X-AUSERNAME"] != "anonymous"
       end
     end
 
