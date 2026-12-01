@@ -197,9 +197,9 @@ gem "fog-aws"
 gem "ssrf_filter", "~> 1.6"
 gem "web-push", "~> 3.1"
 
-gem "aws-sdk-core", "~> 3.267"
+gem "aws-sdk-core", "~> 3.269"
 # File upload via fog + screenshots on travis
-gem "aws-sdk-s3", "~> 1.241"
+gem "aws-sdk-s3", "~> 1.243"
 
 gem "openproject-token", "~> 8.17.0"
 
@@ -423,7 +423,7 @@ gem "google-apis-gmail_v1", require: false
 gem "googleauth", require: false
 
 # Required for contracts
-gem "disposable", "~> 0.6.2"
+gem "disposable", "~> 0.7.0"
 
 # Used for formula evaluation of calculated values
 gem "dentaku", "~> 4.2.0"
