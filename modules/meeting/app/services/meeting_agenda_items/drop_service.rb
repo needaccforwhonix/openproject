@@ -94,7 +94,7 @@ module MeetingAgendaItems
     end
 
     def lock_sections
-      MeetingSection.where(id: [@old_section.id, target_section.id]).order(:id).lock.load
+      MeetingSection.where(id: [@old_section.id, target_section.id]).reorder(:id).lock.load
     end
 
     def move_to_target_section
